@@ -1,107 +1,89 @@
-# 🧠 Stock Screener with Sentiment Analysis
+# Short Squeeze Screener
 
-A live short squeeze screener that pulls real-time data from Finviz Elite, applies AI-driven news sentiment classification, and auto-calculates price targets and stop-losses.
+A desktop app that scans small-cap stocks for short-squeeze setups. It pulls live screener data and news from Finviz Elite, scores each stock against a set of squeeze criteria, runs the related headlines through a sentiment model I trained, and gives a price target and stop-loss for each candidate.
 
----
+I built this during my Summer 2025 research internship (IST 495) at Penn State. The `archive/` folder has the earlier versions and the research behind it.
 
-## 🚀 Features
+This is a research project, not financial advice. The target and stop-loss formula came out of a summer of logged data and was never backtested.
 
-- ✅ Real-time Finviz Elite integration
-- ✅ Custom filters for float, price, % change, short float, and relative volume
-- ✅ AI-powered sentiment analysis on breaking news headlines
-- ✅ Color-coded GUI with Prime vs Subprime setup detection
-- ✅ Automatic logging of top setups
-- ✅ Target and stop-loss calculation using volatility and RSI
-- ✅ Loadable stock graphs reflecting live data
-- ✅ Breaking News Tab that displays articles in real time with predicted positive impact
+## What it does
 
----
+- Pulls stocks priced under $20 with a float under 20M shares from the Finviz Elite screener export
+- Scores each one on four checks and splits them into Prime (4/4) and Subprime (3/4) setups
+- Matches each ticker to its latest headline and classifies it as positive, neutral, or negative with a confidence score
+- Calculates a target and stop-loss from weekly volatility and 14-day RSI
+- Shows everything in a Tkinter window, color-coded by setup, with a 5-day price chart for any ticker
+- Has a Breaking News tab listing headlines the model rates positive with at least 60% confidence
+- Logs each Prime setup to `data/prime_log.csv`, once per ticker per day
 
-## ⚠️ Common Troubleshooting Issues
+## How the scoring works
 
-- If there is an issue with the breaking news not loading make sure that in the sentiment.py file the MODEL_PATH, VECTORIZER_PATH, and LABELED_DATA_PATH are all mapped correctly (Lines 8-10). If necessary map them using each file's absolute path. 
+Finviz pre-filters to price under $20 and float under 20M. Each stock then gets one point for each of these:
 
+| Check | Threshold |
+|---|---|
+| Price | $2 to $20 |
+| Change from previous close | +10% or more |
+| Relative volume | 5.0 or more |
+| Short float | 5% or more |
 
-## 📦 Installation
+Target and stop-loss use weekly volatility (%) and RSI(14):
 
-1. Clone or download the repo  
-2. Create virtual environment *(optional but recommended)*  
-3. Install requirements:
-    In your terminal run
-        pip install -r requirements.txt
-    - This app uses Tkinter for the GUI. Tkinter comes pre-installed with most Python distributions.
-    If you're on Linux and it's missing, install it via:
-        Debian/Ubuntu: sudo apt-get install python3-tk
-        Fedora: sudo dnf install python3-tkinter
+```
+Target = 0.7 × Volatility + 0.03 × (70 − RSI)
+Stop   = −(0.3 × Volatility − 0.02 × (RSI − 50))
+```
 
-- Tested on Python 3.10
+## Sentiment model
 
-## ▶️ Running the App
+Headlines are vectorized with TF-IDF and classified with a scikit-learn random forest. The training set is about 800 headlines I labeled by hand (`data/labeled_data.csv`). The first time the app runs, it trains the model and saves it to `model/`. After that it loads the saved copy.
 
-run file: main.py
-    Make sure you’ve added your Finviz Elite API key in core/finviz_api.py. line 7
+## Setup
 
-* Finviz Elite Membership Required for API token
+You need Python 3.10 or newer and a Finviz Elite subscription for the API token.
 
-## 📁 Project Structure
+```
+git clone https://github.com/william-t-gray/short-squeeze-screener.git
+cd short-squeeze-screener
+python -m venv venv
+venv\Scripts\activate        # macOS/Linux: source venv/bin/activate
+pip install -r requirements.txt
+```
 
-ScreenerProject/
-├── core/
-│   ├── filters.py
-│   ├── finviz_api.py
-│   └── sentiment.py
-├── controller/
-│   └── controller.py
-├── ui/
-│   └── view.py
-├── model/
-│   ├── sentiment_model.pkl
-│   └── sentiment_vectorizer.pkl
-├── tests/
-│   └── test_filters.py
-├── data/
-│   ├── labeled_data.csv
-│   └── prime_log.csv
-├── main.py
-├── requirements.txt
-└── README.md
+Put your Finviz Elite token in `core/finviz_api.py` (the `FINVIZ_API_KEY` line near the top), then run:
 
+```
+python main.py
+```
 
-## ⚙️ Filter Logic
-Price: $2–$20
+Run it from the repo root, since the model and data paths are relative. The GUI uses Tkinter, which ships with most Python installs. On Linux you may need `sudo apt-get install python3-tk` (Debian/Ubuntu) or `sudo dnf install python3-tkinter` (Fedora).
 
-Float: < 20M
+If the news tab comes up empty, check that `MODEL_PATH`, `VECTORIZER_PATH`, and `LABELED_DATA_PATH` in `core/sentiment.py` point to the right files.
 
-Change: ≥ +10%
+## Project layout
 
-Relative Volume: ≥ 5.0
+```
+core/
+  filters.py        scoring, Prime/Subprime grouping, target and stop
+  finviz_api.py     Finviz Elite screener and news requests
+  sentiment.py      model training, loading, and classification
+controller/
+  controller.py     connects the data, model, and UI; logs Prime setups
+ui/
+  view.py           Tkinter window, news tab, charts
+data/
+  labeled_data.csv  hand-labeled training headlines
+tests/
+  test_filters.py
+archive/            earlier versions and research from the internship
+main.py
+requirements.txt
+```
 
-Short Float: ≥ 5%
+## Project history
 
+The app went through a Java version, a Python prototype, and a standalone news-alert tool before it became this. Along the way I logged screener and options data every day and worked out the formula in Excel and MySQL. That work, plus the planning diagrams, is in [archive/](archive/README.md).
 
-## 🧠 Sentiment Model
-Uses RandomForestClassifier
+## Author
 
-Headlines vectorized with TF-IDF
-
-Confidence score and sentiment label applied per headline
-
-## 🗃️ Logging
-Logs all 5/5 Prime setups to:
-
-logs/prime_log.csv
-Ensures no duplicate ticker is logged more than once per day.
-
-## 📈 Target / Stop-Loss Formula
-Target = 0.7 × Volatility + 0.03 × (70 - RSI)
-
-Stop = 0.3 × Volatility - 0.02 × (RSI - 50)
-
-## 🗂️ Project History
-The `archive/` folder holds my working files from the internship: a first version in Java, a Python prototype, the data loggers, Excel/MySQL analysis, the news-alert ML tool, and planning diagrams. See [archive/README.md](archive/README.md).
-
-## 👨‍💻 Author
-Built by William Gray as part of an internship/independent research project using Finviz Elite, Python, and machine learning.
-
-# 📝 License
-Free to use and modify.
+William Gray · [william-t-gray.github.io](https://william-t-gray.github.io)

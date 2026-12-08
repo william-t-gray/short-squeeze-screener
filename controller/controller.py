@@ -15,8 +15,8 @@ class Controller:
 
     # Logs a prime ticker to the prime_log.csv file if not already logged today
     def log_prime_ticker(ticker_data):
-        os.makedirs("logs", exist_ok=True)
-        log_path = "ScreenerProject/data/prime_log.csv"
+        os.makedirs("data", exist_ok=True)
+        log_path = "data/prime_log.csv"
         fields = ["timestamp", "ticker", "price", "target", "stop_loss", "sentiment"]
         new_entry = {
             "timestamp": datetime.now().isoformat(),
